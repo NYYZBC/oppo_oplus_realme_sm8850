@@ -304,6 +304,18 @@ jobs:
             cp ./susfs4ksu/kernel_patches/include/linux/* ./common/include/linux/
             cd ./common
             patch -p1 -F 3 < 50_add_susfs_in_gki-${{ env.ANDROID_VERSION }}-${{ env.KERNEL_VERSION }}.patch || true
+            python3 - <<'PY'
+            import re
+            p = 'fs/proc/task_mmu.c'
+            s = open(p).read()
+            block = "#ifdef CONFIG_KSU_SUSFS_SUS_MAP\n\tif (vma->vm_file) {\n\t\tif (SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))\n\t\t\treturn 0;\n\t}\n#endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP\n\n"
+            s = s.replace(block, '', 1)
+            anchor = "static int show_smap(struct seq_file *m, void *v)\n{\n\tstruct vm_area_struct *vma = v;\n\tstruct mem_size_stats mss = {};\n\n"
+            assert anchor in s, 'anchor not found'
+            s = s.replace(anchor, anchor + block, 1)
+            open(p, 'w').write(s)
+            print('task_mmu.c fixed')
+            PY
             cd ..
           else
             echo "已选择无内置KernelSU模式，跳过susfs配置..."
